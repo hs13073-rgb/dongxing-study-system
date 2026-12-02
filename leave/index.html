@@ -19,9 +19,8 @@
         <p class="text-teal-200 text-sm mt-0.5">需經家長登記信箱驗證碼核對後方可請假</p>
       </div>
       <nav class="flex flex-wrap gap-2 text-sm">
-        <a href="../index.html" class="bg-teal-800 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg transition">自習報名</a>
+        <a href="../index.html" class="bg-teal-800 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg transition">返回首頁</a>
         <a href="./index.html" class="bg-white text-teal-900 font-semibold px-3 py-1.5 rounded-lg shadow-sm">家長請假</a>
-        <a href="../teacher/index.html" class="bg-teal-800 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg transition">輪值老師系統</a>
       </nav>
     </div>
   </header>
@@ -191,7 +190,7 @@
     // =========================================================================
     // 【重要設定】請將下方網址替換為您部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzJHWSpN2Gm9ifSRbmunLh2MBJ1mZVAkafvC-Wxxhgh78w8OxpfVX3VojjeJhuaSy9p/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwp5ijDa-LnrYLWKlSPDibBdfPat1Z9g3kKlKu1a2pKn0Dnc0dNaxwo-IgBdLDpORwGsw/exec';
 
     let sysConfig = null;
     let suspendedMap = {};
@@ -233,7 +232,7 @@
     }
 
     async function callGasApi(payload) {
-      if (GAS_API_URL === 'https://script.google.com/macros/s/AKfycbzJHWSpN2Gm9ifSRbmunLh2MBJ1mZVAkafvC-Wxxhgh78w8OxpfVX3VojjeJhuaSy9p/exec') {
+      if (GAS_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
         throw new Error('尚未設定 GAS_API_URL，請先部署 Apps Script 並填入網址。');
       }
       const res = await fetch(GAS_API_URL, {
@@ -358,7 +357,6 @@
       const satSeatTxt = st.satSeat && st.satSeat !== '-' ? `（座位：${st.satSeat}）` : '';
       document.getElementById('stRooms').textContent = `平日：${st.weekdayRoom}${wdSeatTxt} ／ 週六：${st.satRoom}${satSeatTxt}`;
 
-      // 依該生報名時段與學期起訖設定日期選擇器 min/max 範圍
       const pickInput = document.getElementById('pickDate');
       const hasWeekday = Boolean(st.days[1] || st.days[2] || st.days[3] || st.days[4] || st.days[5]);
       const hasSat = Boolean(st.days[6]);
@@ -403,7 +401,6 @@
       el.textContent = msg;
     }
 
-    // 完整檢核單一日期是否為有效自習日且該生有報名
     function validateSingleDate(dateStr) {
       if (!verifiedStudent) return { valid: false, msg: '請先完成家長身分驗證。' };
       if (!dateStr) return { valid: false, msg: '請先選擇一個日期。' };
@@ -411,12 +408,10 @@
       const dObj = new Date(dateStr.replace(/-/g, '/') + ' 12:00:00');
       const dow = dObj.getDay();
 
-      // 1. 週日一律非自習日
       if (dow === 0) {
         return { valid: false, msg: `❌ 無法加入：${dateStr}（週日）為非自習日。` };
       }
 
-      // 2. 檢查是否在該學期平日夜讀或週六自習起訖期間內（非自習日阻擋）
       if (sysConfig) {
         if (dow === 6) {
           const satRange = parsePeriodRange(sysConfig.STUDY_PERIOD_SATURDAY);
@@ -437,7 +432,6 @@
         }
       }
 
-      // 3. 檢查是否為暫停自習日（國定假日 / 段考 / 活動暫停）
       if (suspendedMap[dateStr]) {
         return {
           valid: false,
@@ -445,7 +439,6 @@
         };
       }
 
-      // 4. 檢查該生是否報名參加該星期
       if (!verifiedStudent.days[dow]) {
         return {
           valid: false,
@@ -453,7 +446,6 @@
         };
       }
 
-      // 5. 檢查是否已過期或超過當日請假截止時間
       const now = new Date();
       const todayStr = now.getFullYear() + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' +
@@ -478,7 +470,6 @@
         }
       }
 
-      // 6. 檢查是否重複請假或已在待送出清單中
       if (existingLeaveDates.has(dateStr)) {
         return { valid: false, msg: `⚠ ${dateStr} 已經請過假了，無需重複加入。` };
       }
@@ -493,7 +484,6 @@
       };
     }
 
-    // 選取日期時即時檢核並控制「+ 加入此請假日期」按鈕啟用/禁用
     function onPickDateChange() {
       const dateStr = document.getElementById('pickDate').value;
       if (!dateStr) {

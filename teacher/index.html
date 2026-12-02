@@ -18,17 +18,52 @@
         <h1 class="text-xl sm:text-2xl font-bold tracking-wide">東興國中自習系統 — 輪值老師點名與違規管理</h1>
         <p class="text-slate-300 text-sm mt-0.5">教室點名 / 當日請假名單 / 違規記點（滿3點自動退班通知）</p>
       </div>
-      <nav class="flex flex-wrap gap-2 text-sm">
-        <a href="../index.html" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg transition">自習報名</a>
-        <a href="../leave/index.html" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg transition">家長請假</a>
-        <a href="./index.html" class="bg-white text-slate-900 font-semibold px-3 py-1.5 rounded-lg shadow-sm">輪值老師系統</a>
-      </nav>
+      <div id="teacherBackHomeBox" class="hidden">
+        <button type="button" onclick="showTeacherPortalHome()"
+          class="bg-white/15 hover:bg-white/25 text-white border border-white/30 font-semibold text-sm px-4 py-2 rounded-lg transition">
+          ← 返回輪值首頁
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
-    <!-- 輪值老師登入區塊（下拉式選擇人員 + 輸入密碼） -->
-    <section id="loginSection" class="max-w-md mx-auto bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden mt-6">
+    <!-- 輪值老師獨立首頁入口卡片 -->
+    <section id="teacherHomeSection" class="max-w-2xl mx-auto py-8 space-y-6">
+      <div class="flex items-center justify-between border-b-2 border-slate-300 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 text-white text-base">🧑‍🏫</span>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">輪值老師專區</h2>
+            <p class="text-xs text-slate-500">校內輪值老師與教務處管理人員專用獨立入口</p>
+          </div>
+        </div>
+        <span class="text-xs font-semibold text-slate-700 bg-slate-200 px-2.5 py-1 rounded-full">教師端</span>
+      </div>
+
+      <button type="button" onclick="openTeacherLogin()"
+        class="w-full text-left group block bg-white hover:bg-slate-900 border-2 border-slate-300 hover:border-slate-900 rounded-2xl p-7 shadow-md hover:shadow-xl transition cursor-pointer">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+          <div class="flex items-start sm:items-center gap-4">
+            <div class="w-16 h-16 shrink-0 rounded-2xl bg-slate-800 text-white group-hover:bg-white group-hover:text-slate-900 flex items-center justify-center text-3xl font-bold transition">
+              📋
+            </div>
+            <div>
+              <h3 class="text-xl sm:text-2xl font-bold text-slate-900 group-hover:text-white transition">輪值人員點名與違規系統</h3>
+              <p class="text-sm text-slate-600 group-hover:text-slate-300 mt-2 leading-relaxed transition">
+                點此登入輪值系統，依自習座位號進行教室點名、即時檢視當日家長請假名單，並辦理違規記點與滿 3 點自動退班通知。
+              </p>
+            </div>
+          </div>
+          <div class="shrink-0 inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-800 text-white group-hover:bg-amber-400 group-hover:text-slate-950 font-bold text-sm transition">
+            進入登入 →
+          </div>
+        </div>
+      </button>
+    </section>
+
+    <!-- 輪值老師登入區塊（點擊首頁卡片後顯示；下拉式選擇人員 + 輸入密碼） -->
+    <section id="loginSection" class="hidden max-w-md mx-auto bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden mt-6">
       <div class="bg-slate-800 text-white px-6 py-4">
         <h2 class="text-lg font-bold">輪值人員登入</h2>
         <p class="text-xs text-slate-300 mt-0.5">請先由下拉選單選擇輪值人員，再輸入密碼登入</p>
@@ -310,7 +345,7 @@
     // =========================================================================
     // 【重要設定】請將下方網址替換為您部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzJHWSpN2Gm9ifSRbmunLh2MBJ1mZVAkafvC-Wxxhgh78w8OxpfVX3VojjeJhuaSy9p/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwp5ijDa-LnrYLWKlSPDibBdfPat1Z9g3kKlKu1a2pKn0Dnc0dNaxwo-IgBdLDpORwGsw/exec';
 
     let sysConfig = null;
     let currentTeacher = null;
@@ -410,6 +445,7 @@
         }
         currentTeacher = res.teacher;
         document.getElementById('loginSection').classList.add('hidden');
+        document.getElementById('teacherBackHomeBox').classList.add('hidden');
         document.getElementById('dashboardSection').classList.remove('hidden');
         document.getElementById('teacherWelcome').textContent = `${currentTeacher.name}，您好！`;
         document.getElementById('teacherAccountInfo').textContent = `輪值帳號：${currentTeacher.username}`;
@@ -424,10 +460,25 @@
       }
     }
 
+    function openTeacherLogin() {
+      document.getElementById('teacherHomeSection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('teacherBackHomeBox').classList.remove('hidden');
+    }
+
+    function showTeacherPortalHome() {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('teacherBackHomeBox').classList.add('hidden');
+      document.getElementById('teacherHomeSection').classList.remove('hidden');
+    }
+
     function logoutTeacher() {
       currentTeacher = null;
       document.getElementById('dashboardSection').classList.add('hidden');
-      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('teacherBackHomeBox').classList.add('hidden');
+      document.getElementById('teacherHomeSection').classList.remove('hidden');
       document.getElementById('tPassword').value = '';
     }
 
