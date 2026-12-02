@@ -97,25 +97,25 @@
             </div>
           </button>
 
-          <!-- 卡片 3：家長線上請假 -->
-          <a href="./leave/index.html"
-            class="group text-left bg-white hover:bg-teal-50 border-2 border-slate-200 hover:border-teal-600 rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+          <!-- 卡片 3：家長線上請假（2027-02-19 起開放，2027-02-22 開始自習） -->
+          <button type="button" id="btnCardLeaveReg" disabled onclick="openLeavePage()"
+            class="text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-6 shadow-none transition flex flex-col justify-between opacity-60 cursor-not-allowed select-none">
             <div>
               <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 group-hover:bg-teal-600 group-hover:text-white flex items-center justify-center text-2xl font-bold transition">
+                <div id="iconLeaveReg" class="w-12 h-12 rounded-xl bg-slate-200 text-slate-400 flex items-center justify-center text-2xl font-bold transition">
                   📅
                 </div>
-                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-800">開放中</span>
+                <span id="badgeLeaveReg" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-500">尚未開放</span>
               </div>
-              <h3 class="text-lg font-bold text-slate-900 group-hover:text-teal-900">3. 家長線上請假</h3>
+              <h3 id="titleLeaveReg" class="text-lg font-bold text-slate-900">3. 家長線上請假</h3>
               <p class="text-sm text-slate-600 mt-2 leading-relaxed">
-                僅限家長使用（需透過登記信箱接收驗證碼），辦理晚間或週六自習請假。
+                僅限家長使用（需透過登記信箱接收驗證碼）。2027-02-22 開始自習，2027-02-19 起開放辦理請假。
               </p>
             </div>
-            <div class="mt-5 text-sm font-bold text-teal-700 group-hover:translate-x-1 transition">
-              進入請假頁面 →
+            <div id="ctaLeaveReg" class="mt-5 text-xs font-semibold text-slate-500 transition">
+              🔒 2027-02-19 起開放線上請假
             </div>
-          </a>
+          </button>
         </div>
       </div>
 
@@ -322,11 +322,71 @@
     // =========================================================================
     // 【重要設定】請將下方網址替換為您部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwp5ijDa-LnrYLWKlSPDibBdfPat1Z9g3kKlKu1a2pKn0Dnc0dNaxwo-IgBdLDpORwGsw/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw_dAHmNxUHfIERb7zRMubVkbLj1T_x8ZTJqvJXZFYb51QGdDWKgekhdvT-kpEya1sI6A/exec';
 
     let systemState = null;
 
+    const DEFAULT_LEAVE_OPEN_STR = '2027-02-19 00:00';
+    let leaveOpenTimeStr = DEFAULT_LEAVE_OPEN_STR;
+
+    function parseTaipeiDateTime(dtStr) {
+      const clean = String(dtStr || DEFAULT_LEAVE_OPEN_STR).trim();
+      const m = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+      if (!m) return new Date('2027-02-19T00:00:00+08:00');
+      const yyyy = m[1];
+      const mm = m[2].padStart(2, '0');
+      const dd = m[3].padStart(2, '0');
+      const hh = (m[4] || '00').padStart(2, '0');
+      const min = (m[5] || '00').padStart(2, '0');
+      return new Date(`${yyyy}-${mm}-${dd}T${hh}:${min}:00+08:00`);
+    }
+
+    function isLeaveSystemOpen(cfg) {
+      leaveOpenTimeStr = (cfg && cfg.LEAVE_OPEN_TIME) ? String(cfg.LEAVE_OPEN_TIME).trim() : DEFAULT_LEAVE_OPEN_STR;
+      const openDate = parseTaipeiDateTime(leaveOpenTimeStr);
+      return new Date() >= openDate;
+    }
+
+    function openLeavePage() {
+      const cfg = systemState ? systemState.config : null;
+      if (!isLeaveSystemOpen(cfg)) return;
+      window.location.href = './leave/index.html';
+    }
+
+    function updateLeaveCardState(cfg) {
+      const btnLeave = document.getElementById('btnCardLeaveReg');
+      const iconLeave = document.getElementById('iconLeaveReg');
+      const badgeLeave = document.getElementById('badgeLeaveReg');
+      const titleLeave = document.getElementById('titleLeaveReg');
+      const ctaLeave = document.getElementById('ctaLeaveReg');
+      if (!btnLeave) return;
+
+      const open = isLeaveSystemOpen(cfg);
+      const openDateOnly = leaveOpenTimeStr.split(' ')[0] || '2027-02-19';
+
+      if (open) {
+        btnLeave.disabled = false;
+        btnLeave.className = 'group text-left bg-white hover:bg-teal-50 border-2 border-slate-200 hover:border-teal-600 rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer';
+        iconLeave.className = 'w-12 h-12 rounded-xl bg-teal-100 text-teal-700 group-hover:bg-teal-600 group-hover:text-white flex items-center justify-center text-2xl font-bold transition';
+        badgeLeave.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-800';
+        badgeLeave.textContent = '開放中';
+        titleLeave.className = 'text-lg font-bold text-slate-900 group-hover:text-teal-900';
+        ctaLeave.className = 'mt-5 text-sm font-bold text-teal-700 group-hover:translate-x-1 transition';
+        ctaLeave.textContent = '進入請假頁面 →';
+      } else {
+        btnLeave.disabled = true;
+        btnLeave.className = 'text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-6 shadow-none transition flex flex-col justify-between opacity-60 cursor-not-allowed select-none';
+        iconLeave.className = 'w-12 h-12 rounded-xl bg-slate-200 text-slate-400 flex items-center justify-center text-2xl font-bold transition';
+        badgeLeave.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-500';
+        badgeLeave.textContent = '尚未開放';
+        titleLeave.className = 'text-lg font-bold text-slate-900';
+        ctaLeave.className = 'mt-5 text-xs font-semibold text-slate-500 transition';
+        ctaLeave.textContent = `🔒 ${openDateOnly} 起開放線上請假`;
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      updateLeaveCardState(null);
       initCheckboxEvents();
       await loadSystemConfig();
     });
@@ -549,6 +609,7 @@
 
         // 更新首頁按鈕卡片狀態
         updatePortalCardStates(data.regPhase, cfg);
+        updateLeaveCardState(cfg);
 
         // 更新內頁表單樣式與文案
         const banner = document.getElementById('statusBanner');

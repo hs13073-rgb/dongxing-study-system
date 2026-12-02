@@ -26,6 +26,12 @@
   </header>
 
   <main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <!-- 尚未開放時間鎖定橫幅（2027-02-19 00:00 前顯示） -->
+    <div id="leaveNotOpenBanner" class="hidden bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-lg shadow-sm text-sm text-rose-950 space-y-1">
+      <div class="font-bold text-base">🔒 家長線上請假系統尚未開放</div>
+      <p id="leaveNotOpenDesc">本學期晚間暨週六自習將於 <strong>2027-02-22</strong> 正式開始，家長線上請假系統將於 <strong>2027-02-19 00:00</strong> 起開放使用。</p>
+    </div>
+
     <!-- 重要規定提示 -->
     <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg shadow-sm text-sm text-amber-950 space-y-1">
       <div class="font-bold text-base">⚠ 家長請假重要規定：</div>
@@ -190,7 +196,7 @@
     // =========================================================================
     // 【重要設定】請將下方網址替換為您部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwp5ijDa-LnrYLWKlSPDibBdfPat1Z9g3kKlKu1a2pKn0Dnc0dNaxwo-IgBdLDpORwGsw/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw_dAHmNxUHfIERb7zRMubVkbLj1T_x8ZTJqvJXZFYb51QGdDWKgekhdvT-kpEya1sI6A/exec';
 
     let sysConfig = null;
     let suspendedMap = {};
@@ -200,7 +206,48 @@
 
     const DAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
+    const DEFAULT_LEAVE_OPEN_STR = '2027-02-19 00:00';
+
+    function parseTaipeiDateTime(dtStr) {
+      const clean = String(dtStr || DEFAULT_LEAVE_OPEN_STR).trim();
+      const m = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+      if (!m) return new Date('2027-02-19T00:00:00+08:00');
+      const yyyy = m[1];
+      const mm = m[2].padStart(2, '0');
+      const dd = m[3].padStart(2, '0');
+      const hh = (m[4] || '00').padStart(2, '0');
+      const min = (m[5] || '00').padStart(2, '0');
+      return new Date(`${yyyy}-${mm}-${dd}T${hh}:${min}:00+08:00`);
+    }
+
+    function applyLeaveOpenGate(cfg) {
+      const openStr = (cfg && cfg.LEAVE_OPEN_TIME) ? String(cfg.LEAVE_OPEN_TIME).trim() : DEFAULT_LEAVE_OPEN_STR;
+      const openDate = parseTaipeiDateTime(openStr);
+      const isOpen = new Date() >= openDate;
+      const banner = document.getElementById('leaveNotOpenBanner');
+      const verifySec = document.getElementById('verifySection');
+      const btnSend = document.getElementById('btnSendOtp');
+      const btnVerify = document.getElementById('btnVerifyOtp');
+
+      if (!isOpen) {
+        banner.classList.remove('hidden');
+        document.getElementById('leaveNotOpenDesc').innerHTML =
+          `本學期晚間暨週六自習將於 <strong>2027-02-22</strong> 正式開始，家長線上請假系統將於 <strong>${openStr}</strong> 起開放使用。`;
+        verifySec.classList.add('opacity-60', 'pointer-events-none', 'select-none');
+        btnSend.disabled = true;
+        btnVerify.disabled = true;
+        btnSend.textContent = `尚未開放（${openStr.split(' ')[0]} 開放）`;
+      } else {
+        banner.classList.add('hidden');
+        verifySec.classList.remove('opacity-60', 'pointer-events-none', 'select-none');
+        btnSend.disabled = false;
+        btnVerify.disabled = false;
+        btnSend.textContent = '寄送 6 位數驗證碼至信箱';
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      applyLeaveOpenGate(null);
       await loadConfig();
       document.getElementById('btnSendOtp').addEventListener('click', handleSendOtp);
       document.getElementById('btnVerifyOtp').addEventListener('click', handleVerifyOtp);
@@ -263,6 +310,8 @@
         (data.suspendedDates || []).forEach(item => {
           suspendedMap[item.date] = item.reason;
         });
+
+        applyLeaveOpenGate(sysConfig);
       } catch (err) {
         alert('讀取系統設定失敗：' + err.message);
       }
