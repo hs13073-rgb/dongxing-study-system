@@ -17,7 +17,7 @@
       <div>
         <span id="schoolYearBadge" class="inline-block bg-indigo-700 text-indigo-100 text-xs font-semibold px-2.5 py-1 rounded-full mb-1">載入學期資訊中...</span>
         <h1 class="text-xl sm:text-2xl font-bold tracking-wide">東興國中九年級晚間暨週六自習系統</h1>
-        <p class="text-indigo-200 text-sm mt-0.5">自習報名 ／ 加退選異動 ／ 家長線上請假</p>
+        <p class="text-indigo-200 text-sm mt-0.5">自習報名 ／ 加退選異動 ／ 家長線上請假 ／ 費用查詢與繳費</p>
       </div>
       <!-- 返回首頁選單按鈕（進入報名或加退選畫面後顯示） -->
       <div id="backHomeBox" class="hidden">
@@ -43,7 +43,7 @@
         </div>
       </div>
 
-      <!-- 第一組：家長／學生端專區（三個大按鈕卡片） -->
+      <!-- 第一組：家長／學生端專區（四個大按鈕卡片） -->
       <div class="space-y-4">
         <div class="flex items-center justify-between border-b-2 border-indigo-200 pb-2">
           <div class="flex items-center gap-2">
@@ -56,7 +56,7 @@
           <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full">家長端</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
           <!-- 卡片 1：自習報名（僅初始報名階段可點按） -->
           <button type="button" id="btnCardInitialReg" disabled onclick="openRegistrationView('INITIAL')"
             class="group text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-6 shadow-sm transition flex flex-col justify-between opacity-65 cursor-not-allowed">
@@ -114,6 +114,25 @@
             </div>
             <div id="ctaLeaveReg" class="mt-5 text-xs font-semibold text-slate-500 transition">
               🔒 2027-02-19 起開放線上請假
+            </div>
+          </button>
+          <!-- 卡片 4：費用查詢與線上繳費（依 PAYMENT_OPEN_TIME 自動開放） -->
+          <button type="button" id="btnCardPaymentReg" disabled onclick="openPaymentPage()"
+            class="text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-6 shadow-none transition flex flex-col justify-between opacity-60 cursor-not-allowed select-none">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <div id="iconPaymentReg" class="w-12 h-12 rounded-xl bg-slate-200 text-slate-400 flex items-center justify-center text-2xl font-bold transition">
+                  💳
+                </div>
+                <span id="badgePaymentReg" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-500">尚未開放</span>
+              </div>
+              <h3 id="titlePaymentReg" class="text-lg font-bold text-slate-900">4. 費用查詢與線上繳費</h3>
+              <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+                透過登記信箱接收驗證碼登入，查詢本學期逐日計費明細、複製匯款帳號並線上回報轉帳後五碼。
+              </p>
+            </div>
+            <div id="ctaPaymentReg" class="mt-5 text-xs font-semibold text-slate-500 transition">
+              🔒 2027-03-01 起開放查帳與繳費回報
             </div>
           </button>
         </div>
@@ -322,7 +341,7 @@
     // =========================================================================
     // 【重要設定】請將下方網址替換為您部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw_dAHmNxUHfIERb7zRMubVkbLj1T_x8ZTJqvJXZFYb51QGdDWKgekhdvT-kpEya1sI6A/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzlu_MfQ3XgJOjGFw7XApeFrcT3l847S2sc5jsnjXYvNFQFvnRrpzD2-uBTMwVKZeQD/exec';
 
     let systemState = null;
 
@@ -385,8 +404,56 @@
       }
     }
 
+    const DEFAULT_PAYMENT_OPEN_STR = '2027-03-01 08:00';
+    let paymentOpenTimeStr = DEFAULT_PAYMENT_OPEN_STR;
+
+    function isPaymentSystemOpen(cfg) {
+      paymentOpenTimeStr = (cfg && cfg.PAYMENT_OPEN_TIME) ? String(cfg.PAYMENT_OPEN_TIME).trim() : DEFAULT_PAYMENT_OPEN_STR;
+      const openDate = parseTaipeiDateTime(paymentOpenTimeStr);
+      return new Date() >= openDate;
+    }
+
+    function openPaymentPage() {
+      const cfg = systemState ? systemState.config : null;
+      if (!isPaymentSystemOpen(cfg)) return;
+      window.location.href = './payment/index.html';
+    }
+
+    function updatePaymentCardState(cfg) {
+      const btnPay = document.getElementById('btnCardPaymentReg');
+      const iconPay = document.getElementById('iconPaymentReg');
+      const badgePay = document.getElementById('badgePaymentReg');
+      const titlePay = document.getElementById('titlePaymentReg');
+      const ctaPay = document.getElementById('ctaPaymentReg');
+      if (!btnPay) return;
+
+      const open = isPaymentSystemOpen(cfg);
+      const openDateOnly = paymentOpenTimeStr.split(' ')[0] || '2027-03-01';
+
+      if (open) {
+        btnPay.disabled = false;
+        btnPay.className = 'group text-left bg-white hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-600 rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer';
+        iconPay.className = 'w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center text-2xl font-bold transition';
+        badgePay.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        badgePay.textContent = '開放中';
+        titlePay.className = 'text-lg font-bold text-slate-900 group-hover:text-emerald-900';
+        ctaPay.className = 'mt-5 text-sm font-bold text-emerald-700 group-hover:translate-x-1 transition';
+        ctaPay.textContent = '進入查帳與繳費回報 →';
+      } else {
+        btnPay.disabled = true;
+        btnPay.className = 'text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-6 shadow-none transition flex flex-col justify-between opacity-60 cursor-not-allowed select-none';
+        iconPay.className = 'w-12 h-12 rounded-xl bg-slate-200 text-slate-400 flex items-center justify-center text-2xl font-bold transition';
+        badgePay.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-500';
+        badgePay.textContent = '尚未開放';
+        titlePay.className = 'text-lg font-bold text-slate-900';
+        ctaPay.className = 'mt-5 text-xs font-semibold text-slate-500 transition';
+        ctaPay.textContent = `🔒 ${openDateOnly} 起開放查帳與繳費回報`;
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
       updateLeaveCardState(null);
+      updatePaymentCardState(null);
       initCheckboxEvents();
       await loadSystemConfig();
     });
@@ -610,6 +677,7 @@
         // 更新首頁按鈕卡片狀態
         updatePortalCardStates(data.regPhase, cfg);
         updateLeaveCardState(cfg);
+        updatePaymentCardState(cfg);
 
         // 更新內頁表單樣式與文案
         const banner = document.getElementById('statusBanner');
