@@ -199,6 +199,56 @@
         </div>
 
         <form id="regForm" class="p-6 space-y-6">
+          <!-- 加退選模式專屬：家長信箱 OTP 驗證並帶入既有報名資料 -->
+          <div id="modifyVerifyBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+              <div>
+                <h3 class="text-base font-bold text-amber-950">🔐 步驟 A：家長身分驗證（自動帶入原報名時段）</h3>
+                <p class="text-xs text-amber-800 mt-0.5">為防止他人冒名異動，請先輸入班級、座號及原報名登記之家長 Email 收取 6 位數驗證碼。</p>
+              </div>
+              <span id="modVerifiedBadge" class="hidden text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">✔ 已驗證並帶入資料</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">學生班級 <span class="text-rose-500">*</span></label>
+                <input type="text" id="modVClass" placeholder="例如：901"
+                  class="w-full px-3 py-2 border border-amber-300 rounded-lg bg-white text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">學生座號 <span class="text-rose-500">*</span></label>
+                <input type="number" id="modVSeat" placeholder="例如：15"
+                  class="w-full px-3 py-2 border border-amber-300 rounded-lg bg-white text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">原登記家長 Email <span class="text-rose-500">*</span></label>
+                <input type="email" id="modVEmail" placeholder="parent@example.com"
+                  class="w-full px-3 py-2 border border-amber-300 rounded-lg bg-white text-sm" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="btnSendModOtp" onclick="handleSendModOtp()"
+                class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-lg shadow-sm transition">
+                寄送 6 位數驗證碼至信箱
+              </button>
+              <span id="modOtpStatusMsg" class="text-xs font-semibold text-amber-900"></span>
+            </div>
+
+            <div class="pt-3 border-t border-amber-200 flex flex-col sm:flex-row sm:items-end gap-3">
+              <div class="w-full sm:w-56">
+                <label class="block text-xs font-bold text-slate-700 mb-1">輸入 6 位數驗證碼 <span class="text-rose-500">*</span></label>
+                <input type="text" id="modVOtp" maxlength="6" placeholder="請輸入 6 位數字"
+                  class="w-full px-3 py-2 border border-amber-300 rounded-lg bg-white font-mono tracking-widest text-base" />
+              </div>
+              <button type="button" id="btnVerifyModOtp" onclick="handleVerifyModOtp()"
+                class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold rounded-lg shadow-sm transition">
+                驗證並帶入原報名資料
+              </button>
+            </div>
+          </div>
+
+          <div id="regFormFieldsWrapper" class="space-y-6">
           <!-- 異動模式專屬：全部退選選項 -->
           <div id="withdrawBox" class="hidden bg-rose-50 border border-rose-200 rounded-lg p-4">
             <label class="flex items-start gap-3 cursor-pointer">
@@ -323,6 +373,7 @@
               class="w-full sm:w-auto px-8 py-3.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl shadow-md transition text-base">
               確認送出報名資料
             </button>
+          </div>
           </div>
         </form>
       </section>
@@ -519,25 +570,20 @@
         ctaMod.className = 'mt-5 text-xs font-semibold text-slate-500';
         ctaMod.textContent = '🔒 初始報名階段暫不可點按';
       } else if (phase === 'MODIFY') {
-        // 初始報名截止後異動階段：自習報名鎖定不可點按、僅能點按加退選
+        // 初始報名截止後異動階段：自動隱藏已截止的「1. 自習報名」卡片，將「2. 加退選」放大為滿版主視覺
         pBanner.className = 'bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex items-start gap-3';
-        pSub.textContent = `初次報名已截止，目前為「加退選異動階段」（最終截止：${cfg.MODIFY_DEADLINE || '-'}），請點選「2. 加退選」辦理。`;
+        pSub.textContent = `初次報名已截止，目前為「加退選異動階段」（最終截止：${cfg.MODIFY_DEADLINE || '-'}），請點選下方「2. 加退選」驗證信箱並辦理異動。`;
 
         btnInit.disabled = true;
-        btnInit.className = disabledCardClass;
-        iconInit.className = 'w-12 h-12 rounded-xl bg-slate-200 text-slate-400 flex items-center justify-center text-2xl font-bold';
-        badgeInit.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-500';
-        badgeInit.textContent = '已截止';
-        ctaInit.className = 'mt-5 text-xs font-semibold text-slate-500';
-        ctaInit.textContent = `🔒 初次報名已截止（請改用加退選）`;
+        btnInit.classList.add('hidden');
 
         btnMod.disabled = false;
-        btnMod.className = enabledModClass;
-        iconMod.className = 'w-12 h-12 rounded-xl bg-amber-100 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center text-2xl font-bold transition';
-        badgeMod.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
-        badgeMod.textContent = '開放加退選';
-        ctaMod.className = 'mt-5 text-sm font-bold text-amber-700 group-hover:translate-x-1 transition';
-        ctaMod.textContent = '進入加退選頁面 →';
+        btnMod.className = 'md:col-span-2 group text-left bg-gradient-to-r from-amber-50 via-white to-amber-50/70 hover:bg-amber-50 border-2 border-amber-400 hover:border-amber-600 rounded-2xl p-7 shadow-md hover:shadow-lg transition flex flex-col justify-between cursor-pointer';
+        iconMod.className = 'w-14 h-14 rounded-xl bg-amber-500 text-white group-hover:bg-amber-600 flex items-center justify-center text-2xl font-bold shadow-sm transition';
+        badgeMod.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500 text-white shadow-sm';
+        badgeMod.textContent = '現正開放加退選';
+        ctaMod.className = 'mt-5 text-base font-bold text-amber-800 group-hover:translate-x-1 transition';
+        ctaMod.textContent = '點此驗證家長信箱並辦理加退選（自動帶入原報名時段） →';
       } else if (phase === 'WAITING_MODIFY') {
         // 初次報名已截止，等待加退選開放期間：兩者皆鎖定
         pBanner.className = 'bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex items-start gap-3';
@@ -702,6 +748,8 @@
           document.getElementById('modeBadge').textContent = '截止日後加退選 / 異動';
           document.getElementById('modeBadge').className = 'text-xs bg-amber-900 text-amber-100 font-bold px-2.5 py-1 rounded';
           document.getElementById('formHeaderTitle').textContent = '二、截止日後加退選 / 異動申請表';
+          document.getElementById('modifyVerifyBox').classList.remove('hidden');
+          document.getElementById('regFormFieldsWrapper').classList.add('opacity-45', 'pointer-events-none', 'select-none');
           document.getElementById('withdrawBox').classList.remove('hidden');
           submitBtn.textContent = '確認送出加退選申請';
           submitBtn.className = 'w-full sm:w-auto px-8 py-3.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md transition text-base';
@@ -721,8 +769,113 @@
       }
     }
 
+    let modOtpVerified = false;
+
+    async function handleSendModOtp() {
+      const btn = document.getElementById('btnSendModOtp');
+      const msgEl = document.getElementById('modOtpStatusMsg');
+      const studentClass = document.getElementById('modVClass').value.trim();
+      const seatNo = document.getElementById('modVSeat').value.trim();
+      const email = document.getElementById('modVEmail').value.trim();
+
+      if (!studentClass || !seatNo || !email) {
+        alert('請先填寫學生班級、座號及原報名登記之家長 Email 信箱。');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '驗證碼寄送中...';
+      msgEl.textContent = '';
+
+      try {
+        const res = await callGasApi({
+          action: 'sendOtp',
+          purpose: 'MODIFY',
+          studentClass,
+          seatNo,
+          email
+        });
+        msgEl.className = res.success ? 'text-xs font-semibold text-emerald-700' : 'text-xs font-semibold text-rose-600';
+        msgEl.textContent = res.message;
+      } catch (err) {
+        alert('寄送失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '寄送 6 位數驗證碼至信箱';
+      }
+    }
+
+    async function handleVerifyModOtp() {
+      const btn = document.getElementById('btnVerifyModOtp');
+      const studentClass = document.getElementById('modVClass').value.trim();
+      const seatNo = document.getElementById('modVSeat').value.trim();
+      const email = document.getElementById('modVEmail').value.trim();
+      const otp = document.getElementById('modVOtp').value.trim();
+
+      if (!studentClass || !seatNo || !email || !otp) {
+        alert('請完整輸入班級、座號、登記信箱與 6 位數驗證碼。');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '驗證並讀取資料中...';
+
+      try {
+        const res = await callGasApi({
+          action: 'verifyOtpAndGetRegistration',
+          studentClass,
+          seatNo,
+          email,
+          otp
+        });
+        if (!res.success) {
+          alert(res.message);
+          return;
+        }
+
+        const st = res.student;
+        modOtpVerified = true;
+        document.getElementById('modVerifiedBadge').classList.remove('hidden');
+        const wrapper = document.getElementById('regFormFieldsWrapper');
+        wrapper.classList.remove('opacity-45', 'pointer-events-none', 'select-none');
+
+        const clsEl = document.getElementById('studentClass');
+        const seatEl = document.getElementById('seatNo');
+        const nameEl = document.getElementById('studentName');
+        clsEl.value = st.studentClass;
+        seatEl.value = st.seatNo;
+        nameEl.value = st.studentName;
+        clsEl.readOnly = true;
+        seatEl.readOnly = true;
+        clsEl.classList.add('bg-slate-100');
+        seatEl.classList.add('bg-slate-100');
+
+        document.getElementById('parentName').value = st.parentName || '';
+        document.getElementById('parentPhone').value = st.parentPhone || '';
+        document.getElementById('parentEmail').value = st.parentEmail || email;
+
+        const dowMap = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+        document.querySelectorAll('input[name="studyDay"]').forEach(cb => {
+          const dIdx = dowMap[cb.value];
+          cb.checked = Boolean(st.days && st.days[dIdx]);
+        });
+        updateDayCount();
+        alert(res.message);
+      } catch (err) {
+        alert('驗證失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '驗證並帶入原報名資料';
+      }
+    }
+
     async function handleFormSubmit(e) {
       e.preventDefault();
+      if (systemState && systemState.regPhase === 'MODIFY' && !modOtpVerified) {
+        alert('請先完成上方「步驟 A：家長身分驗證」並帶入原報名資料後再送出。');
+        return;
+      }
+
       const btn = document.getElementById('submitBtn');
       const isWithdrawAll = document.getElementById('isWithdrawAll').checked;
 
@@ -733,6 +886,8 @@
 
       const payload = {
         action: 'submitRegistration',
+        verifyEmail: document.getElementById('modVEmail') ? document.getElementById('modVEmail').value.trim() : '',
+        otp: document.getElementById('modVOtp') ? document.getElementById('modVOtp').value.trim() : '',
         studentClass: document.getElementById('studentClass').value.trim(),
         seatNo: document.getElementById('seatNo').value.trim(),
         studentName: document.getElementById('studentName').value.trim(),
