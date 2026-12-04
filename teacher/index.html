@@ -353,12 +353,13 @@
                   <th class="py-2.5 px-3">班級</th>
                   <th class="py-2.5 px-3">座號</th>
                   <th class="py-2.5 px-3">學生姓名</th>
+                  <th class="py-2.5 px-3">請假節次</th>
                   <th class="py-2.5 px-3">請假事由</th>
                   <th class="py-2.5 px-3">家長備註說明</th>
                 </tr>
               </thead>
               <tbody id="todayLeavesTbody" class="divide-y divide-slate-200">
-                <tr><td colspan="6" class="py-6 text-center text-slate-400">請點擊上方「載入該教室名單」檢視當日請假學生</td></tr>
+                <tr><td colspan="7" class="py-6 text-center text-slate-400">請點擊上方「載入該教室名單」檢視當日請假學生</td></tr>
               </tbody>
             </table>
           </div>
@@ -598,15 +599,23 @@
       }
 
       tbody.innerHTML = students.map((s, idx) => {
+        const isPartialLeave = s.isOnLeave && s.isFullDayLeave === false;
         const defaultStatus = s.isOnLeave ? '已請假' : '到席';
-        const rowBg = s.isOnLeave ? 'bg-teal-50/60' : '';
+        const rowBg = s.isOnLeave ? (isPartialLeave ? 'bg-amber-50/60' : 'bg-teal-50/60') : '';
         const ptsBadge = s.violationPoints > 0
           ? `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded text-xs">${s.violationPoints} 點</span>`
           : `<span class="text-slate-400 text-xs">0 點</span>`;
 
+        const pLabel = s.leavePeriods || '全時段';
         const statusHint = s.isOnLeave
-          ? `<span class="text-teal-700 font-bold text-xs">【家長已請假】${s.leaveReason}</span>`
+          ? (isPartialLeave
+              ? `<div class="text-amber-800 font-bold text-xs">【部分節次請假】${pLabel}</div><div class="text-[11px] text-slate-600">事由：${s.leaveReason}（其餘節次須到席）</div>`
+              : `<div class="text-teal-700 font-bold text-xs">【家長已請假｜${pLabel}】</div><div class="text-[11px] text-slate-600">事由：${s.leaveReason}</div>`)
           : `<span class="text-slate-500 text-xs">正常排定自習</span>`;
+
+        const defaultNote = s.isOnLeave
+          ? (isPartialLeave ? `[${pLabel}] ${s.leaveNote || ''}`.trim() : (s.leaveNote || ''))
+          : '';
 
         return `
           <tr class="${rowBg}">
@@ -625,8 +634,8 @@
               </select>
             </td>
             <td class="py-2.5 px-3">
-              <input type="text" id="attNote-${idx}" value="${s.leaveNote || ''}" placeholder="備註..."
-                class="px-2 py-1 border border-slate-200 rounded text-xs w-32" />
+              <input type="text" id="attNote-${idx}" value="${defaultNote}" placeholder="備註..."
+                class="px-2 py-1 border border-slate-200 rounded text-xs w-36" />
             </td>
           </tr>
         `;
@@ -694,7 +703,7 @@
       document.getElementById('leaveCountBadge').textContent = `${leaves.length} 人請假`;
 
       if (leaves.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">該日與所選教室無請假學生</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">該日與所選教室無請假學生</td></tr>';
         return;
       }
 
@@ -704,6 +713,7 @@
           <td class="py-2.5 px-3">${l.studentClass}</td>
           <td class="py-2.5 px-3">${l.seatNo}</td>
           <td class="py-2.5 px-3 font-bold">${l.studentName}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${l.isFullDayLeave === false ? 'bg-amber-100 text-amber-900' : 'bg-teal-100 text-teal-900'}">${l.leavePeriods || '全時段'}</span></td>
           <td class="py-2.5 px-3 text-teal-800 font-semibold">${l.leaveReason}</td>
           <td class="py-2.5 px-3 text-slate-600">${l.leaveNote || '-'}</td>
         </tr>
