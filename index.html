@@ -199,6 +199,26 @@
         </div>
 
         <form id="regForm" class="p-6 space-y-6">
+          <!-- 加退選模式專屬：選擇「原已報名修改/退選」或「初次未報名新報名」 -->
+          <div id="modifySubModeSelector" class="hidden bg-slate-50 border-2 border-amber-300 rounded-xl p-4 space-y-3">
+            <div class="text-sm font-bold text-slate-900">請選擇本次加退選辦理身分：</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" id="btnSubModeExisting" onclick="switchModifySubMode('EXISTING')"
+                class="text-left p-3.5 rounded-xl border-2 border-amber-500 bg-amber-50 shadow-sm transition">
+                <div class="font-bold text-amber-950 text-sm">🔄 選項一：原已報名學生（加選／減選／全部退選）</div>
+                <div class="text-xs text-amber-800 mt-1">初次報名期間已報名過，需透過登記信箱收取驗證碼並帶入原時段修改。</div>
+              </button>
+              <button type="button" id="btnSubModeNew" onclick="switchModifySubMode('NEW')"
+                class="text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-400 transition">
+                <div class="font-bold text-emerald-950 text-sm">✨ 選項二：初次未報名學生（加退選階段新報名）</div>
+                <div class="text-xs text-slate-600 mt-1">初次報名期間未曾報名，直接填寫學生資料與參加星期即可完成新報名。</div>
+              </button>
+            </div>
+            <div id="newRegInModifyNotice" class="hidden bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-medium px-4 py-2.5 rounded-lg">
+              ✔ 已切換為「加退選階段首次新報名」模式：請直接填寫下方學生基本資料、參加時段與家長聯絡資訊後送出（系統將自動寄發報名確認信副本，並自次週起生效）。
+            </div>
+          </div>
+
           <!-- 加退選模式專屬：家長信箱 OTP 驗證並帶入既有報名資料 -->
           <div id="modifyVerifyBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
@@ -572,7 +592,7 @@
       } else if (phase === 'MODIFY') {
         // 初始報名截止後異動階段：自動隱藏已截止的「1. 自習報名」卡片，將「2. 加退選」放大為滿版主視覺
         pBanner.className = 'bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex items-start gap-3';
-        pSub.textContent = `初次報名已截止，目前為「加退選異動階段」（最終截止：${cfg.MODIFY_DEADLINE || '-'}），請點選下方「2. 加退選」驗證信箱並辦理異動。`;
+        pSub.textContent = `初次報名已截止，目前為「加退選異動階段」（最終截止：${cfg.MODIFY_DEADLINE || '-'}），原已報名者可修改／退選，初次未報名者亦可點選下方「2. 加退選」辦理新報名。`;
 
         btnInit.disabled = true;
         btnInit.classList.add('hidden');
@@ -583,7 +603,7 @@
         badgeMod.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500 text-white shadow-sm';
         badgeMod.textContent = '現正開放加退選';
         ctaMod.className = 'mt-5 text-base font-bold text-amber-800 group-hover:translate-x-1 transition';
-        ctaMod.textContent = '點此驗證家長信箱並辦理加退選（自動帶入原報名時段） →';
+        ctaMod.textContent = '點此進入加退選頁面（支援原報名者異動／初次未報名者新報名） →';
       } else if (phase === 'WAITING_MODIFY') {
         // 初次報名已截止，等待加退選開放期間：兩者皆鎖定
         pBanner.className = 'bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex items-start gap-3';
@@ -748,11 +768,8 @@
           document.getElementById('modeBadge').textContent = '截止日後加退選 / 異動';
           document.getElementById('modeBadge').className = 'text-xs bg-amber-900 text-amber-100 font-bold px-2.5 py-1 rounded';
           document.getElementById('formHeaderTitle').textContent = '二、截止日後加退選 / 異動申請表';
-          document.getElementById('modifyVerifyBox').classList.remove('hidden');
-          document.getElementById('regFormFieldsWrapper').classList.add('opacity-45', 'pointer-events-none', 'select-none');
-          document.getElementById('withdrawBox').classList.remove('hidden');
-          submitBtn.textContent = '確認送出加退選申請';
-          submitBtn.className = 'w-full sm:w-auto px-8 py-3.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md transition text-base';
+          document.getElementById('modifySubModeSelector').classList.remove('hidden');
+          switchModifySubMode('EXISTING');
         } else {
           banner.className = 'bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-lg shadow-sm flex items-start gap-3';
           pSub.textContent = cfg.OFFICE_CONTACT || '目前已非線上報名與異動開放時段，如有疑問請洽教務處。';
@@ -770,6 +787,51 @@
     }
 
     let modOtpVerified = false;
+    let modifySubMode = 'EXISTING'; // 'EXISTING' | 'NEW'
+
+    function switchModifySubMode(mode) {
+      modifySubMode = mode;
+      const btnEx = document.getElementById('btnSubModeExisting');
+      const btnNew = document.getElementById('btnSubModeNew');
+      const verifyBox = document.getElementById('modifyVerifyBox');
+      const newNotice = document.getElementById('newRegInModifyNotice');
+      const wrapper = document.getElementById('regFormFieldsWrapper');
+      const withdrawBox = document.getElementById('withdrawBox');
+      const submitBtn = document.getElementById('submitBtn');
+      const clsEl = document.getElementById('studentClass');
+      const seatEl = document.getElementById('seatNo');
+
+      if (mode === 'NEW') {
+        btnNew.className = 'text-left p-3.5 rounded-xl border-2 border-emerald-600 bg-emerald-50 shadow-sm transition';
+        btnEx.className = 'text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-amber-400 transition';
+        verifyBox.classList.add('hidden');
+        newNotice.classList.remove('hidden');
+        withdrawBox.classList.add('hidden');
+        document.getElementById('isWithdrawAll').checked = false;
+        document.getElementById('daysSelectionBox').classList.remove('opacity-40', 'pointer-events-none');
+
+        wrapper.classList.remove('opacity-45', 'pointer-events-none', 'select-none');
+        clsEl.readOnly = false;
+        seatEl.readOnly = false;
+        clsEl.classList.remove('bg-slate-100');
+        seatEl.classList.remove('bg-slate-100');
+
+        submitBtn.textContent = '確認送出加退選新報名資料';
+        submitBtn.className = 'w-full sm:w-auto px-8 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition text-base';
+      } else {
+        btnEx.className = 'text-left p-3.5 rounded-xl border-2 border-amber-500 bg-amber-50 shadow-sm transition';
+        btnNew.className = 'text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-400 transition';
+        verifyBox.classList.remove('hidden');
+        newNotice.classList.add('hidden');
+        withdrawBox.classList.remove('hidden');
+
+        if (!modOtpVerified) {
+          wrapper.classList.add('opacity-45', 'pointer-events-none', 'select-none');
+        }
+        submitBtn.textContent = '確認送出加退選異動申請';
+        submitBtn.className = 'w-full sm:w-auto px-8 py-3.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md transition text-base';
+      }
+    }
 
     async function handleSendModOtp() {
       const btn = document.getElementById('btnSendModOtp');
@@ -871,8 +933,8 @@
 
     async function handleFormSubmit(e) {
       e.preventDefault();
-      if (systemState && systemState.regPhase === 'MODIFY' && !modOtpVerified) {
-        alert('請先完成上方「步驟 A：家長身分驗證」並帶入原報名資料後再送出。');
+      if (systemState && systemState.regPhase === 'MODIFY' && modifySubMode === 'EXISTING' && !modOtpVerified) {
+        alert('請先完成上方「步驟 A：家長身分驗證」並帶入原報名資料後再送出；若初次報名期間未曾報名，請切換至「選項二：初次未報名學生」。');
         return;
       }
 
@@ -884,10 +946,11 @@
         days[cb.value] = true;
       });
 
+      const isExistingMod = (systemState && systemState.regPhase === 'MODIFY' && modifySubMode === 'EXISTING');
       const payload = {
         action: 'submitRegistration',
-        verifyEmail: document.getElementById('modVEmail') ? document.getElementById('modVEmail').value.trim() : '',
-        otp: document.getElementById('modVOtp') ? document.getElementById('modVOtp').value.trim() : '',
+        verifyEmail: isExistingMod && document.getElementById('modVEmail') ? document.getElementById('modVEmail').value.trim() : '',
+        otp: isExistingMod && document.getElementById('modVOtp') ? document.getElementById('modVOtp').value.trim() : '',
         studentClass: document.getElementById('studentClass').value.trim(),
         seatNo: document.getElementById('seatNo').value.trim(),
         studentName: document.getElementById('studentName').value.trim(),
