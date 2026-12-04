@@ -606,7 +606,11 @@
           : `<span class="text-xs text-slate-400">未留電話</span>`;
       }
       const phones = rawPhone.split(/[/／,，、;；]+/).map(p => p.trim()).filter(Boolean);
-      const phoneLinks = phones.map(ph => {
+      const phoneLinks = phones.map(rawPh => {
+        const digitsOnly = rawPh.replace(/[^0-9]/g, '');
+        const ph = /^9\d{8}$/.test(digitsOnly) && !rawPh.startsWith('0')
+          ? '0' + rawPh
+          : rawPh;
         const dial = ph.replace(/[^0-9+*#]/g, '');
         const safePh = escapeHtmlAttr(ph);
         return dial
