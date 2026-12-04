@@ -212,6 +212,7 @@
                   <th class="py-2.5 px-3">原班級</th>
                   <th class="py-2.5 px-3">原座號</th>
                   <th class="py-2.5 px-3">姓名</th>
+                  <th class="py-2.5 px-3">家長連絡電話</th>
                   <th class="py-2.5 px-3">累計違規</th>
                   <th class="py-2.5 px-3">當日狀態 / 請假提示</th>
                   <th class="py-2.5 px-3">點名勾選</th>
@@ -219,7 +220,7 @@
                 </tr>
               </thead>
               <tbody id="rollcallTbody" class="divide-y divide-slate-200">
-                <tr><td colspan="8" class="py-6 text-center text-slate-400">請選擇日期與教室後載入名單</td></tr>
+                <tr><td colspan="9" class="py-6 text-center text-slate-400">請選擇日期與教室後載入名單</td></tr>
               </tbody>
             </table>
           </div>
@@ -353,13 +354,14 @@
                   <th class="py-2.5 px-3">班級</th>
                   <th class="py-2.5 px-3">座號</th>
                   <th class="py-2.5 px-3">學生姓名</th>
+                  <th class="py-2.5 px-3">家長連絡電話</th>
                   <th class="py-2.5 px-3">請假節次</th>
                   <th class="py-2.5 px-3">請假事由</th>
                   <th class="py-2.5 px-3">家長備註說明</th>
                 </tr>
               </thead>
               <tbody id="todayLeavesTbody" class="divide-y divide-slate-200">
-                <tr><td colspan="7" class="py-6 text-center text-slate-400">請點擊上方「載入該教室名單」檢視當日請假學生</td></tr>
+                <tr><td colspan="8" class="py-6 text-center text-slate-400">請點擊上方「載入該教室名單」檢視當日請假學生</td></tr>
               </tbody>
             </table>
           </div>
@@ -587,6 +589,33 @@
       }
     }
 
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function formatParentContactHtml(parentName, parentPhone) {
+      const pName = escapeHtmlAttr(String(parentName || '').trim());
+      const rawPhone = String(parentPhone || '').trim();
+      if (!rawPhone) {
+        return pName
+          ? `<div class="text-xs text-slate-600">${pName}</div><div class="text-[11px] text-slate-400">未留電話</div>`
+          : `<span class="text-xs text-slate-400">未留電話</span>`;
+      }
+      const phones = rawPhone.split(/[/／,，、;；]+/).map(p => p.trim()).filter(Boolean);
+      const phoneLinks = phones.map(ph => {
+        const dial = ph.replace(/[^0-9+*#]/g, '');
+        const safePh = escapeHtmlAttr(ph);
+        return dial
+          ? `<a href="tel:${dial}" title="點擊直接撥打家長電話" class="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-900 underline font-mono text-xs font-semibold whitespace-nowrap">📞 ${safePh}</a>`
+          : `<span class="font-mono text-xs text-slate-700 whitespace-nowrap">${safePh}</span>`;
+      }).join('<br>');
+      return `${pName ? `<div class="text-[11px] text-slate-500 leading-tight mb-0.5">${pName}</div>` : ''}<div class="leading-snug">${phoneLinks}</div>`;
+    }
+
     function renderRollcallTable(students) {
       const tbody = document.getElementById('rollcallTbody');
       const badge = document.getElementById('rosterSummaryBadge');
@@ -594,7 +623,7 @@
       badge.textContent = `應到 ${students.length} 人 ／ 已請假 ${leaveCnt} 人`;
 
       if (students.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">該日期與教室無排定自習學生</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400">該日期與教室無排定自習學生</td></tr>';
         return;
       }
 
@@ -613,16 +642,17 @@
               : `<div class="text-teal-700 font-bold text-xs">【家長已請假｜${pLabel}】</div><div class="text-[11px] text-slate-600">事由：${s.leaveReason}</div>`)
           : `<span class="text-slate-500 text-xs">正常排定自習</span>`;
 
-        const defaultNote = s.isOnLeave
+        const defaultNote = escapeHtmlAttr(s.isOnLeave
           ? (isPartialLeave ? `[${pLabel}] ${s.leaveNote || ''}`.trim() : (s.leaveNote || ''))
-          : '';
+          : '');
 
         return `
           <tr class="${rowBg}">
             <td class="py-2.5 px-3"><span class="px-2 py-0.5 bg-indigo-100 text-indigo-900 font-bold rounded text-xs">${s.studySeat || "-"}</span></td>
             <td class="py-2.5 px-3 font-medium">${s.studentClass}</td>
             <td class="py-2.5 px-3">${s.seatNo}</td>
-            <td class="py-2.5 px-3 font-bold">${s.studentName}</td>
+            <td class="py-2.5 px-3 font-bold whitespace-nowrap">${s.studentName}</td>
+            <td class="py-2.5 px-3">${formatParentContactHtml(s.parentName, s.parentPhone)}</td>
             <td class="py-2.5 px-3">${ptsBadge}</td>
             <td class="py-2.5 px-3">${statusHint}</td>
             <td class="py-2.5 px-3">
@@ -703,7 +733,7 @@
       document.getElementById('leaveCountBadge').textContent = `${leaves.length} 人請假`;
 
       if (leaves.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">該日與所選教室無請假學生</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400">該日與所選教室無請假學生</td></tr>';
         return;
       }
 
@@ -712,7 +742,8 @@
           <td class="py-2.5 px-3 font-medium">${l.classroom} (${l.studySeat || "-"})</td>
           <td class="py-2.5 px-3">${l.studentClass}</td>
           <td class="py-2.5 px-3">${l.seatNo}</td>
-          <td class="py-2.5 px-3 font-bold">${l.studentName}</td>
+          <td class="py-2.5 px-3 font-bold whitespace-nowrap">${l.studentName}</td>
+          <td class="py-2.5 px-3">${formatParentContactHtml(l.parentName, l.parentPhone)}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${l.isFullDayLeave === false ? 'bg-amber-100 text-amber-900' : 'bg-teal-100 text-teal-900'}">${l.leavePeriods || '全時段'}</span></td>
           <td class="py-2.5 px-3 text-teal-800 font-semibold">${l.leaveReason}</td>
           <td class="py-2.5 px-3 text-slate-600">${l.leaveNote || '-'}</td>
