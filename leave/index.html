@@ -232,19 +232,29 @@
     const DAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
     function getStudyPeriodDefs(dow) {
-      if (dow === 6) {
-        return [
-          { code: '1', name: '第1節', time: '08:00-08:50' },
-          { code: '2', name: '第2節', time: '09:00-09:50' },
-          { code: '3', name: '第3節', time: '10:00-10:50' },
-          { code: '4', name: '第4節', time: '11:00-11:50' }
-        ];
-      }
-      return [
-        { code: '1', name: '第1節', time: '17:40-18:30' },
-        { code: '2', name: '第2節', time: '18:40-19:30' },
-        { code: '3', name: '第3節', time: '19:40-20:30' }
-      ];
+      const cfg = sysConfig || {};
+      const rawStr = (dow === 6)
+        ? String(cfg.SATURDAY_PERIOD_TIMES || '08:00-09:00,09:10-10:00,10:10-11:00,11:10-12:00')
+        : String(cfg.WEEKDAY_PERIOD_TIMES || '17:40-18:30,18:40-19:30,19:40-20:30');
+
+      const times = rawStr
+        .split(/[,，、]/)
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      const fallbackTimes = (dow === 6)
+        ? ['08:00-09:00', '09:10-10:00', '10:10-11:00', '11:10-12:00']
+        : ['17:40-18:30', '18:40-19:30', '19:40-20:30'];
+
+      const list = times.length > 0 ? times : fallbackTimes;
+      return list.map((t, idx) => {
+        const num = String(idx + 1);
+        return {
+          code: num,
+          name: `第${num}節`,
+          time: t
+        };
+      });
     }
 
     const DEFAULT_LEAVE_OPEN_STR = '2027-02-19 00:00';
