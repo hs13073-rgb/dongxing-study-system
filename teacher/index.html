@@ -428,6 +428,11 @@
         if (data.success) {
           sysConfig = data.config;
           document.getElementById('schoolYearBadge').textContent = sysConfig.SCHOOL_YEAR || '輪值人員專區';
+          const isManualExpel = String(sysConfig.EXPEL_MODE || 'AUTO').trim().toUpperCase() === 'MANUAL';
+          const vioHeader = document.querySelector('#tab-violation h3');
+          if (vioHeader && isManualExpel) {
+            vioHeader.textContent = '違規登記（每次記點 1 點；累計滿 3 點標記「待教務處審核」並通知家長）';
+          }
           updateClassroomDropdown();
         }
       } catch (e) {
@@ -581,7 +586,7 @@
           return;
         }
         currentRoster = res.students || [];
-        renderRollcallTable(currentRoster);
+        renderRollcallTable(currentRoster, res.hasSavedAttendance, res.savedAttendanceTime);
         renderTodayLeavesTable(res.todayLeaves || []);
         populateViolationStudentSelect(currentRoster);
       } catch (err) {
@@ -620,11 +625,17 @@
       return `${pName ? `<div class="text-[11px] text-slate-500 leading-tight mb-0.5">${pName}</div>` : ''}<div class="leading-snug">${phoneLinks}</div>`;
     }
 
-    function renderRollcallTable(students) {
+    function renderRollcallTable(students, hasSavedAttendance, savedTime) {
       const tbody = document.getElementById('rollcallTbody');
       const badge = document.getElementById('rosterSummaryBadge');
       const leaveCnt = students.filter(s => s.isOnLeave).length;
-      badge.textContent = `應到 ${students.length} 人 ／ 已請假 ${leaveCnt} 人`;
+      const savedTag = hasSavedAttendance
+        ? ` ｜ ✅ 已存檔${savedTime ? ' (' + savedTime + ')' : ''}`
+        : ' ｜ 尚未存檔';
+      badge.textContent = `應到 ${students.length} 人 ／ 已請假 ${leaveCnt} 人${savedTag}`;
+      badge.className = hasSavedAttendance
+        ? 'text-xs bg-emerald-100 text-emerald-900 font-bold px-3 py-1 rounded-full'
+        : 'text-xs bg-indigo-100 text-indigo-800 font-bold px-3 py-1 rounded-full';
 
       if (students.length === 0) {
         tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400">該日期與教室無排定自習學生</td></tr>';
@@ -633,7 +644,7 @@
 
       tbody.innerHTML = students.map((s, idx) => {
         const isPartialLeave = s.isOnLeave && s.isFullDayLeave === false;
-        const defaultStatus = s.isOnLeave ? '已請假' : '到席';
+        const defaultStatus = s.savedStatus ? s.savedStatus : (s.isOnLeave ? '已請假' : '到席');
         const rowBg = s.isOnLeave ? (isPartialLeave ? 'bg-amber-50/60' : 'bg-teal-50/60') : '';
         const ptsBadge = s.violationPoints > 0
           ? `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded text-xs">${s.violationPoints} 點</span>`
@@ -646,9 +657,13 @@
               : `<div class="text-teal-700 font-bold text-xs">【家長已請假｜${pLabel}】</div><div class="text-[11px] text-slate-600">事由：${s.leaveReason}</div>`)
           : `<span class="text-slate-500 text-xs">正常排定自習</span>`;
 
-        const defaultNote = escapeHtmlAttr(s.isOnLeave
-          ? (isPartialLeave ? `[${pLabel}] ${s.leaveNote || ''}`.trim() : (s.leaveNote || ''))
-          : '');
+        const defaultNote = escapeHtmlAttr(
+          s.savedNote
+            ? s.savedNote
+            : (s.isOnLeave
+                ? (isPartialLeave ? `[${pLabel}] ${s.leaveNote || ''}`.trim() : (s.leaveNote || ''))
+                : '')
+        );
 
         return `
           <tr class="${rowBg}">
@@ -724,6 +739,12 @@
           records
         });
         alert(res.message);
+        if (res.success) {
+          const badge = document.getElementById('rosterSummaryBadge');
+          const leaveCnt = currentRoster.filter(s => s.isOnLeave).length;
+          badge.textContent = `應到 ${currentRoster.length} 人 ／ 已請假 ${leaveCnt} 人 ｜ ✅ 已存檔${res.savedTime ? ' (' + res.savedTime + ')' : ''}`;
+          badge.className = 'text-xs bg-emerald-100 text-emerald-900 font-bold px-3 py-1 rounded-full';
+        }
       } catch (err) {
         alert('儲存點名失敗：' + err.message);
       } finally {
@@ -828,12 +849,16 @@
           return;
         }
         tbody.innerHTML = list.map(r => {
-          const isExpelled = String(r.expelled).includes('是');
-          const badge = isExpelled
-            ? `<span class="px-2 py-0.5 bg-rose-600 text-white font-bold rounded text-xs">已達3點退班</span>`
-            : `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-semibold rounded text-xs">累計 ${r.totalPoints} 點</span>`;
+          const expStr = String(r.expelled || '');
+          const isAutoExpelled = expStr.includes('自動退班') || expStr === '是（已達3點退班門檻）';
+          const isPendingReview = expStr.includes('待教務處審核');
+          const badge = isAutoExpelled
+            ? `<span class="px-2 py-0.5 bg-rose-600 text-white font-bold rounded text-xs">已達3點自動退班</span>`
+            : (isPendingReview
+                ? `<span class="px-2 py-0.5 bg-amber-500 text-white font-bold rounded text-xs">達3點待教務處審核</span>`
+                : `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-semibold rounded text-xs">累計 ${r.totalPoints} 點</span>`);
           return `
-            <tr class="${isExpelled ? 'bg-rose-50/70' : ''}">
+            <tr class="${isAutoExpelled ? 'bg-rose-50/70' : (isPendingReview ? 'bg-amber-50/70' : '')}">
               <td class="py-2.5 px-3">${r.date}</td>
               <td class="py-2.5 px-3 text-xs">${r.classroom}</td>
               <td class="py-2.5 px-3 font-bold">${r.studentClass}班 ${r.seatNo}號 ${r.studentName}</td>
