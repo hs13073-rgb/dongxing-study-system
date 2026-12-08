@@ -93,13 +93,13 @@
           <span id="paymentStatusBadge" class="text-sm font-bold px-3.5 py-1.5 rounded-full bg-rose-100 text-rose-800">未繳費</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+        <div id="billingCardsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div id="wdBillingCard" class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
             <div class="text-xs text-slate-500 font-semibold">平日晚自習計費</div>
             <div class="text-lg font-bold text-slate-900 mt-1" id="wdBillingText">-</div>
             <div class="text-xs text-slate-500 mt-1" id="wdRoomText">-</div>
           </div>
-          <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
+          <div id="satBillingCard" class="bg-slate-50 border border-slate-200 p-4 rounded-xl">
             <div class="text-xs text-slate-500 font-semibold">週六自習計費</div>
             <div class="text-lg font-bold text-slate-900 mt-1" id="satBillingText">-</div>
             <div class="text-xs text-slate-500 mt-1" id="satRoomText">-</div>
@@ -180,6 +180,28 @@
                 class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"></textarea>
             </div>
 
+            <!-- 繳費證明上傳區（必填） -->
+            <div class="bg-slate-50 border-2 border-dashed border-emerald-400 rounded-xl p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="payProofFile" class="block text-sm font-bold text-slate-800">
+                  上傳繳費證明（ATM／臨櫃收據照片、網銀轉帳截圖或 PDF） <span class="text-rose-500">*</span>
+                </label>
+                <span class="text-xs text-emerald-700 font-medium">必填｜支援手機直接拍照，圖片將自動最佳化壓縮</span>
+              </div>
+              <input type="file" id="payProofFile" required
+                accept="image/jpeg,image/png,image/webp,application/pdf,image/*"
+                class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-bold file:bg-emerald-700 file:text-white hover:file:bg-emerald-800 cursor-pointer" />
+              <div id="proofPreviewBox" class="hidden pt-2 flex items-center gap-3">
+                <img id="proofPreviewImg" src="" alt="繳費證明預覽"
+                  class="hidden h-20 w-20 object-cover rounded-lg border border-slate-300 shadow-sm" />
+                <div class="text-xs text-slate-600 space-y-1">
+                  <div id="proofFileInfo" class="font-semibold text-slate-800">-</div>
+                  <button type="button" id="btnClearProof"
+                    class="text-rose-600 hover:underline font-medium">移除重選檔案</button>
+                </div>
+              </div>
+            </div>
+
             <div class="pt-2 flex justify-end">
               <button type="submit" id="btnSubmitPayment"
                 class="w-full sm:w-auto px-8 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition">
@@ -234,6 +256,7 @@
 
     let sysConfig = null;
     let verifiedBillingData = null;
+    let preparedProofPayload = null; // { base64, mimeType, fileName }
 
     const DEFAULT_PAYMENT_OPEN_STR = '2027-03-01 08:00';
 
@@ -285,8 +308,114 @@
       document.getElementById('btnSendOtp').addEventListener('click', handleSendOtp);
       document.getElementById('btnVerifyOtp').addEventListener('click', () => handleVerifyOtpAndGetBilling());
       document.getElementById('btnCopyAccount').addEventListener('click', copyBankAccount);
+      document.getElementById('payProofFile').addEventListener('change', handleProofFileChange);
+      document.getElementById('btnClearProof').addEventListener('click', resetProofUploadState);
       document.getElementById('paymentReportForm').addEventListener('submit', handleSubmitPaymentReport);
     });
+
+    function resetProofUploadState() {
+      preparedProofPayload = null;
+      const input = document.getElementById('payProofFile');
+      if (input) input.value = '';
+      const box = document.getElementById('proofPreviewBox');
+      const img = document.getElementById('proofPreviewImg');
+      if (box) box.classList.add('hidden');
+      if (img) {
+        img.src = '';
+        img.classList.add('hidden');
+      }
+    }
+
+    async function handleProofFileChange(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        resetProofUploadState();
+        return;
+      }
+
+      const previewBox = document.getElementById('proofPreviewBox');
+      const previewImg = document.getElementById('proofPreviewImg');
+      const infoEl = document.getElementById('proofFileInfo');
+
+      if (file.type === 'application/pdf') {
+        if (file.size > 4 * 1024 * 1024) {
+          alert('PDF 檔案大小不可超過 4 MB，請壓縮後重新上傳或改以截圖上傳。');
+          resetProofUploadState();
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          preparedProofPayload = {
+            base64: dataUrl.split(',')[1],
+            mimeType: 'application/pdf',
+            fileName: file.name
+          };
+          previewImg.classList.add('hidden');
+          infoEl.textContent = `📄 ${file.name}（${Math.max(1, Math.round(file.size / 1024))} KB）`;
+          previewBox.classList.remove('hidden');
+        };
+        reader.onerror = () => {
+          alert('讀取 PDF 檔案失敗，請重新選擇檔案。');
+          resetProofUploadState();
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      if (!file.type.startsWith('image/')) {
+        alert('僅支援 JPG、PNG、WEBP 圖片或 PDF 檔案。');
+        resetProofUploadState();
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const base64Str = compressedDataUrl.split(',')[1];
+          const approxKb = Math.max(1, Math.round((base64Str.length * 3) / 4 / 1024));
+
+          preparedProofPayload = {
+            base64: base64Str,
+            mimeType: 'image/jpeg',
+            fileName: file.name.replace(/\.[^.]+$/, '') + '.jpg'
+          };
+          previewImg.src = compressedDataUrl;
+          previewImg.classList.remove('hidden');
+          infoEl.textContent = `🖼️ ${preparedProofPayload.fileName}（已最佳化壓縮，約 ${approxKb} KB）`;
+          previewBox.classList.remove('hidden');
+        };
+        img.onerror = () => {
+          alert('無法解析此圖片格式（若為 iPhone HEIC 原檔請先轉為 JPG/PNG 或直接截圖上傳）。');
+          resetProofUploadState();
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => {
+        alert('讀取圖片失敗，請重新選擇檔案。');
+        resetProofUploadState();
+      };
+      reader.readAsDataURL(file);
+    }
 
     async function callGasApi(payload) {
       if (GAS_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
@@ -308,7 +437,7 @@
 
         document.getElementById('schoolYearBadge').textContent = sysConfig.SCHOOL_YEAR || '東興國中自習系統';
         document.getElementById('paymentDeadlineHint').textContent =
-          `3. 本學期自習費繳費截止期限：${sysConfig.PAYMENT_DEADLINE || '依教務處通知'}（完成轉帳後請於本頁填寫帳號後五碼回報）。`;
+          `3. 本學期自習費繳費截止期限：${sysConfig.PAYMENT_DEADLINE || '依教務處通知'}（完成轉帳後請於本頁填寫帳號後五碼並上傳繳費證明回報）。`;
         document.getElementById('officeContactFooter').textContent =
           sysConfig.OFFICE_CONTACT || '家長如有任何疑問，請聯絡東興國中教務處。';
 
@@ -433,6 +562,21 @@
         badge.className = 'text-sm font-bold px-3.5 py-1.5 rounded-full bg-rose-100 text-rose-800';
       }
 
+      resetProofUploadState();
+
+      const hasWdEnroll = Boolean((st.days && (st.days[1] || st.days[2] || st.days[3] || st.days[4] || st.days[5])) || Number(bill.weekdayCount) > 0);
+      const hasSatEnroll = Boolean((st.days && st.days[6]) || Number(bill.satCount) > 0);
+      const wdCard = document.getElementById('wdBillingCard');
+      const satCard = document.getElementById('satBillingCard');
+      const cardsGrid = document.getElementById('billingCardsGrid');
+      if (wdCard) wdCard.classList.toggle('hidden', !hasWdEnroll && hasSatEnroll);
+      if (satCard) satCard.classList.toggle('hidden', !hasSatEnroll);
+      if (cardsGrid) {
+        const visibleCount = ( (!hasWdEnroll && hasSatEnroll) ? 0 : 1 ) + ( hasSatEnroll ? 1 : 0 ) + 1;
+        cardsGrid.classList.toggle('sm:grid-cols-2', visibleCount === 2);
+        cardsGrid.classList.toggle('sm:grid-cols-3', visibleCount !== 2);
+      }
+
       document.getElementById('wdBillingText').textContent =
         `${bill.weekdayCount} 天 × ${bill.weekdayRate} 元 = ${bill.weekdayCount * bill.weekdayRate} 元`;
       document.getElementById('wdRoomText').textContent = `平日教室：${st.weekdayRoom}`;
@@ -450,8 +594,11 @@
       const repBox = document.getElementById('reportedInfoBox');
       if (bill.paymentStatus === '已回報待對帳' || bill.paymentStatus === '已繳費') {
         repBox.classList.remove('hidden');
+        const proofLinkHtml = bill.proofUrl
+          ? ` ｜ 繳費證明：<a href="${bill.proofUrl}" target="_blank" rel="noopener" class="underline font-bold text-blue-700 hover:text-blue-900">📎 檢視已上傳憑證</a>`
+          : '';
         document.getElementById('reportedInfoContent').innerHTML =
-          `繳費方式：<strong>${bill.paymentMethod || '-'}</strong> ｜ 帳號後五碼/序號：<strong>${bill.transferLast5 || '-'}</strong> ｜ 回報時間：${bill.reportTime || '-'}<br>` +
+          `繳費方式：<strong>${bill.paymentMethod || '-'}</strong> ｜ 帳號後五碼/序號：<strong>${bill.transferLast5 || '-'}</strong> ｜ 回報時間：${bill.reportTime || '-'}${proofLinkHtml}<br>` +
           `<span class="text-xs text-blue-800">${bill.reconcileNote || ''}</span>`;
       } else {
         repBox.classList.add('hidden');
@@ -460,6 +607,7 @@
       // 控制回報表單顯示或鎖定
       const reportCard = document.getElementById('paymentReportCard');
       const submitBtn = document.getElementById('btnSubmitPayment');
+      const proofInput = document.getElementById('payProofFile');
       if (bill.totalAmount <= 0) {
         reportCard.classList.add('hidden');
       } else {
@@ -467,10 +615,12 @@
         document.getElementById('payAmount').value = bill.totalAmount;
         if (bill.paymentStatus === '已繳費') {
           submitBtn.disabled = true;
+          if (proofInput) proofInput.disabled = true;
           submitBtn.className = 'w-full sm:w-auto px-8 py-3 bg-slate-400 text-white font-bold rounded-xl cursor-not-allowed';
           submitBtn.textContent = '已完成對帳（已繳費）';
         } else {
           submitBtn.disabled = false;
+          if (proofInput) proofInput.disabled = false;
           submitBtn.className = 'w-full sm:w-auto px-8 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition';
           submitBtn.textContent = bill.paymentStatus === '已回報待對帳' ? '更新重新送出繳費回報' : '確認送出繳費回報';
         }
@@ -478,7 +628,10 @@
 
       // 渲染逐日計費明細表
       const allDates = [...(bill.weekdayDates || []), ...(bill.satDates || [])].sort((a, b) => a.date.localeCompare(b.date));
-      document.getElementById('billedDaysCountBadge').textContent = `共 ${allDates.length} 天（平日 ${bill.weekdayCount} 天 ＋ 週六 ${bill.satCount} 天）`;
+      const countSummary = !hasSatEnroll
+        ? `共 ${allDates.length} 天（平日 ${bill.weekdayCount} 天）`
+        : (!hasWdEnroll ? `共 ${allDates.length} 天（週六 ${bill.satCount} 天）` : `共 ${allDates.length} 天（平日 ${bill.weekdayCount} 天 ＋ 週六 ${bill.satCount} 天）`);
+      document.getElementById('billedDaysCountBadge').textContent = countSummary;
       const tbody = document.getElementById('billedDatesTbody');
       if (allDates.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">無應計費之自習日期</td></tr>';
@@ -529,6 +682,13 @@
           alert('請先完成家長身分驗證。');
           return;
         }
+        if (!preparedProofPayload || !preparedProofPayload.base64) {
+          alert('請務必上傳繳費證明（轉帳截圖或收據照片／PDF）後再送出回報！');
+          const pf = document.getElementById('payProofFile');
+          if (pf) pf.focus();
+          return;
+        }
+        btn.textContent = '繳費證明上傳與回報送出中...';
         const curClass = verifiedBillingData.student.studentClass;
         const curSeat = verifiedBillingData.student.seatNo;
         const res = await callGasApi({
@@ -542,10 +702,14 @@
           transferDate: document.getElementById('payDate').value,
           paidAmount: document.getElementById('payAmount').value,
           transferLast5: document.getElementById('payLast5').value.trim(),
-          payerNote: document.getElementById('payNote').value.trim()
+          payerNote: document.getElementById('payNote').value.trim(),
+          proofBase64: preparedProofPayload.base64,
+          proofMimeType: preparedProofPayload.mimeType,
+          proofFileName: preparedProofPayload.fileName
         });
         alert(res.message);
         if (res.success) {
+          resetProofUploadState();
           await handleVerifyOtpAndGetBilling(curClass, curSeat);
         }
       } catch (err) {

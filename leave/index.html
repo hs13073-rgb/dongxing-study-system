@@ -471,13 +471,23 @@
         if (st.days[d]) enrolledDays.push(DAY_NAMES[d]);
       }
       document.getElementById('stDays').textContent = enrolledDays.length > 0 ? enrolledDays.join('、') : '無';
-      const wdSeatTxt = st.weekdaySeat && st.weekdaySeat !== '-' ? `（座位：${st.weekdaySeat}）` : '';
-      const satSeatTxt = st.satSeat && st.satSeat !== '-' ? `（座位：${st.satSeat}）` : '';
-      document.getElementById('stRooms').textContent = `平日：${st.weekdayRoom}${wdSeatTxt} ／ 週六：${st.satRoom}${satSeatTxt}`;
 
-      const pickInput = document.getElementById('pickDate');
       const hasWeekday = Boolean(st.days[1] || st.days[2] || st.days[3] || st.days[4] || st.days[5]);
       const hasSat = Boolean(st.days[6]);
+      const wdSeatTxt = st.weekdaySeat && st.weekdaySeat !== '-' ? `（座位：${st.weekdaySeat}）` : '';
+      const satSeatTxt = st.satSeat && st.satSeat !== '-' ? `（座位：${st.satSeat}）` : '';
+
+      const roomParts = [];
+      if (hasWeekday) roomParts.push(`平日：${st.weekdayRoom}${wdSeatTxt}`);
+      if (hasSat) roomParts.push(`週六：${st.satRoom}${satSeatTxt}`);
+      document.getElementById('stRooms').textContent = roomParts.length > 0 ? roomParts.join(' ／ ') : '無';
+
+      const wdHintEl = document.getElementById('periodWeekdayHint');
+      const satHintEl = document.getElementById('periodSaturdayHint');
+      if (wdHintEl) wdHintEl.classList.toggle('hidden', !hasWeekday);
+      if (satHintEl) satHintEl.classList.toggle('hidden', !hasSat);
+
+      const pickInput = document.getElementById('pickDate');
       const wdRange = sysConfig ? parsePeriodRange(sysConfig.STUDY_PERIOD_WEEKDAY) : null;
       const satRange = sysConfig ? parsePeriodRange(sysConfig.STUDY_PERIOD_SATURDAY) : null;
 
