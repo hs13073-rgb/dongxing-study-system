@@ -138,7 +138,7 @@
             </div>
             <button type="button" id="btnCopyAccount"
               class="shrink-0 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-lg shadow-sm transition">
-              📋 複製帳號資訊
+              📋 複製匯款帳號
             </button>
           </div>
 
@@ -418,7 +418,7 @@
     }
 
     async function callGasApi(payload) {
-      if (GAS_API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+      if (!GAS_API_URL || GAS_API_URL.includes('YOUR_GOOGLE_APPS_SCRIPT')) {
         throw new Error('尚未設定 GAS_API_URL，請先部署 Apps Script 並填入網址。');
       }
       const res = await fetch(GAS_API_URL, {
@@ -661,12 +661,35 @@
       document.getElementById('billingSection').scrollIntoView({ behavior: 'smooth' });
     }
 
+    function extractBankAccountOnly(rawText) {
+      const s = String(rawText || '').trim();
+      // 優先抓取「帳號：」後方的數字與連字號並移除連字號，方便網路銀行／行動銀行直接貼上
+      const labelMatch = s.match(/帳號\s*[：:]\s*([0-9\-－\s]+)/);
+      if (labelMatch && labelMatch[1]) {
+        const digits = labelMatch[1].replace(/[^0-9]/g, '');
+        if (digits.length >= 6) return digits;
+      }
+      // 備援：排除括號內的銀行代碼（如 (808)、(700)）後，抓取最長的連續帳號數字
+      const withoutBankCode = s.replace(/[\(（]\s*\d{3,4}\s*[\)）]/g, ' ');
+      const numMatches = withoutBankCode.match(/[0-9][0-9\-－\s]{5,}[0-9]/g);
+      if (numMatches && numMatches.length > 0) {
+        let best = '';
+        numMatches.forEach(m => {
+          const d = m.replace(/[^0-9]/g, '');
+          if (d.length > best.length) best = d;
+        });
+        if (best.length >= 6) return best;
+      }
+      return s;
+    }
+
     function copyBankAccount() {
-      const txt = document.getElementById('bankAccountText').textContent.trim();
-      navigator.clipboard.writeText(txt).then(() => {
-        alert('已複製代收匯款帳號資訊：\n' + txt);
+      const rawTxt = document.getElementById('bankAccountText').textContent.trim();
+      const accountOnly = extractBankAccountOnly(rawTxt);
+      navigator.clipboard.writeText(accountOnly).then(() => {
+        alert('已複製匯款帳號（純數字，可直接貼上網銀轉帳）：\n' + accountOnly);
       }).catch(() => {
-        alert('請手動選取複製帳號資訊：\n' + txt);
+        alert('請手動選取複製匯款帳號：\n' + accountOnly);
       });
     }
 
